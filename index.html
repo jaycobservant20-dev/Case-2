@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Memory de Noël</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1b3b6f 0%, #0b1930 70%, #060e1c 100%);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Flocons de neige */
+    .snowflake {
+      position: fixed;
+      top: -10px;
+      color: rgba(255, 255, 255, 0.75);
+      user-select: none;
+      pointer-events: none;
+      z-index: 1;
+      animation: fall linear infinite;
+    }
+
+    @keyframes fall {
+      to {
+        transform: translateY(105vh) rotate(360deg);
+      }
+    }
+
+    header {
+      text-align: center;
+      z-index: 2;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      font-size: clamp(1.6rem, 4vw, 2.3rem);
+      color: #ffd166;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+      margin-bottom: 10px;
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+      align-items: center;
+    }
+
+    button.btn {
+      background: linear-gradient(135deg, #d62828, #b51717);
+      color: #fff;
+      border: 2px solid #ffd166;
+      padding: 8px 18px;
+      border-radius: 25px;
+      font-size: 0.95rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    button.btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 14px rgba(255, 209, 102, 0.4);
+    }
+
+    .stats {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(6px);
+      padding: 8px 18px;
+      border-radius: 20px;
+      border: 1px solid rgba(255, 209, 102, 0.4);
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .stats span strong {
+      color: #ffd166;
+    }
+
+    /* Grille de 20 cases (5 colonnes x 4 rangées) */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      width: 100%;
+      max-width: 620px;
+      z-index: 2;
+      margin: auto 0;
+    }
+
+    @media (max-width: 500px) {
+      .board {
+        grid-template-columns: repeat(4, 1fr);
+        max-width: 380px;
+        gap: 8px;
+      }
+    }
+
+    .card {
+      aspect-ratio: 1 / 1;
+      perspective: 1000px;
+      cursor: pointer;
+    }
+
+    .card-inner {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.5s cubic-bezier(0.4, 0.2, 0.2, 1);
+      border-radius: 14px;
+    }
+
+    .card.flipped .card-inner,
+    .card.matched .card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .card-front,
+    .card-back {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 5px 12px rgba(0, 0, 0, 0.4);
+      user-select: none;
+    }
+
+    .card-front {
+      background: linear-gradient(135deg, #c1121f, #780000);
+      border: 3px solid #ffd166;
+      font-size: clamp(1.5rem, 4vw, 2.2rem);
+      color: #ffd166;
+    }
+
+    .card-back {
+      background: linear-gradient(135deg, #ffffff, #e8f1f5);
+      border: 3px solid #2a9d8f;
+      transform: rotateY(180deg);
+      font-size: clamp(1.9rem, 5vw, 2.8rem);
+    }
+
+    .card.matched .card-back {
+      background: linear-gradient(135deg, #d8f3dc, #95d5b2);
+      border-color: #ffd166;
+      animation: pop 0.4s ease;
+    }
+
+    @keyframes pop {
+      0% { transform: rotateY(180deg) scale(1); }
+      50% { transform: rotateY(180deg) scale(1.1); }
+      100% { transform: rotateY(180deg) scale(1); }
+    }
+
+    /* Modale de victoire */
+    .victory-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 14, 28, 0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      padding: 20px;
+    }
+
+    .victory-overlay.show {
+      display: flex;
+    }
+
+    .victory-box {
+      background: linear-gradient(145deg, #1b3b6f, #0f2342);
+      border: 3px solid #ffd166;
+      border-radius: 24px;
+      padding: 28px 24px;
+      text-align: center;
+      max-width: 400px;
+      width: 100%;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+      animation: zoomIn 0.35s ease;
+    }
+
+    @keyframes zoomIn {
+      from { transform: scale(0.7); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .victory-box h2 {
+      font-size: 2rem;
+      color: #ffd166;
+      margin-bottom: 10px;
+    }
+
+    .victory-box .characters {
+      font-size: 2.5rem;
+      margin: 10px 0;
+      animation: bounce 0.8s infinite alternate;
+    }
+
+    @keyframes bounce {
+      from { transform: translateY(0); }
+      to { transform: translateY(-8px); }
+    }
+
+    .victory-box p {
+      font-size: 1.05rem;
+      margin-bottom: 20px;
+      line-height: 1.5;
+    }
+
+    /* Confettis */
+    .confetti {
+      position: fixed;
+      width: 10px;
+      height: 10px;
+      top: -15px;
+      z-index: 30;
+      pointer-events: none;
+      animation: confettiFall linear forwards;
+    }
+
+    @keyframes confettiFall {
+      to {
+        transform: translateY(105vh) rotate(720deg);
+      }
+    }
+
+    footer {
+      z-index: 2;
+      margin-top: 12px;
+      font-size: 0.95rem;
+      font-weight: bold;
+      color: #ffd166;
+      letter-spacing: 0.5px;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🎄 Memory de Noël 🎅</h1>
+    <div class="top-bar">
+      <div class="stats">
+        <span>Paires : <strong id="pairs">0</strong>/<strong>10</strong></span>
+        <span>Essais : <strong id="moves">0</strong></span>
+        <span>Temps : <strong id="timer">0s</strong></span>
+      </div>
+      <button class="btn" onclick="initGame()">🔄 Recommencer</button>
+    </div>
+  </header>
+
+  <main class="board" id="board"></main>
+
+  <div class="victory-overlay" id="victory">
+    <div class="victory-box">
+      <h2>🎉 Bravo ! 🎉</h2>
+      <div class="characters">🎅 🦌 ⛄ 🧝</div>
+      <p id="victory-text">Tu as trouvé toutes les paires !</p>
+      <button class="btn" onclick="initGame()">Rejouer 🎄</button>
+    </div>
+  </div>
+
+  <footer>Fait par Jaycob</footer>
+
+  <script>
+    const EMOJIS = ['🎅', '🦌', '⛄', '🎄', '🎁', '🧝', '🍪', '🔔', '🛷', '⭐'];
+    const TOTAL_PAIRS = 10;
+    let flippedCards = [];
+    let matchedPairs = 0;
+    let moves = 0;
+    let seconds = 0;
+    let timerInterval = null;
+    let gameStarted = false;
+    let lockBoard = false;
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playTone(freq, duration, type = 'sine') {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function playMatchSound() {
+      playTone(523.25, 0.12);
+      setTimeout(() => playTone(659.25, 0.18), 110);
+    }
+
+    function playWinSound() {
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((n, i) => setTimeout(() => playTone(n, 0.25), i * 130));
+    }
+
+    function shuffle(array) {
+      for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+      }
+      return array;
+    }
+
+    function startTimer() {
+      if (gameStarted) return;
+      gameStarted = true;
+      timerInterval = setInterval(() => {
+        seconds++;
+        document.getElementById('timer').textContent = seconds + 's';
+      }, 1000);
+    }
+
+    function initGame() {
+      clearInterval(timerInterval);
+      flippedCards = [];
+      matchedPairs = 0;
+      moves = 0;
+      seconds = 0;
+      gameStarted = false;
+      lockBoard = false;
+
+      document.getElementById('pairs').textContent = '0';
+      document.getElementById('moves').textContent = '0';
+      document.getElementById('timer').textContent = '0s';
+      document.getElementById('victory').classList.remove('show');
+
+      const board = document.getElementById('board');
+      board.innerHTML = '';
+
+      const deck = shuffle([...EMOJIS, ...EMOJIS]);
+
+      deck.forEach((emoji) => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.dataset.emoji = emoji;
+        card.innerHTML = `
+          <div class="card-inner">
+            <div class="card-front">❄️</div>
+            <div class="card-back">${emoji}</div>
+          </div>
+        `;
+        card.addEventListener('click', () => flipCard(card));
+        board.appendChild(card);
+      });
+    }
+
+    function flipCard(card) {
+      if (lockBoard || card.classList.contains('flipped') || card.classList.contains('matched')) return;
+      startTimer();
+      playTone(380, 0.08);
+      card.classList.add('flipped');
+      flippedCards.push(card);
+
+      if (flippedCards.length === 2) {
+        moves++;
+        document.getElementById('moves').textContent = moves;
+        checkMatch();
+      }
+    }
+
+    function checkMatch() {
+      const [c1, c2] = flippedCards;
+      const isMatch = c1.dataset.emoji === c2.dataset.emoji;
+
+      if (isMatch) {
+        c1.classList.add('matched');
+        c2.classList.add('matched');
+        flippedCards = [];
+        matchedPairs++;
+        document.getElementById('pairs').textContent = matchedPairs;
+        playMatchSound();
+
+        if (matchedPairs === TOTAL_PAIRS) {
+          clearInterval(timerInterval);
+          setTimeout(showVictory, 450);
+        }
+      } else {
+        lockBoard = true;
+        setTimeout(() => {
+          c1.classList.remove('flipped');
+          c2.classList.remove('flipped');
+          flippedCards = [];
+          lockBoard = false;
+        }, 800);
+      }
+    }
+
+    function showVictory() {
+      playWinSound();
+      launchConfetti();
+      document.getElementById('victory-text').innerHTML =
+        `Tu as trouvé les <strong>10 paires</strong> en <strong>${moves} essais</strong> et <strong>${seconds} secondes</strong> !`;
+      document.getElementById('victory').classList.add('show');
+    }
+
+    function launchConfetti() {
+      const colors = ['#ffd166', '#ef476f', '#06d6a0', '#ffffff', '#118ab2'];
+      for (let i = 0; i < 80; i++) {
+        const conf = document.createElement('div');
+        conf.className = 'confetti';
+        conf.style.left = Math.random() * 100 + 'vw';
+        conf.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        conf.style.animationDuration = (Math.random() * 2 + 2) + 's';
+        conf.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+        document.body.appendChild(conf);
+        setTimeout(() => conf.remove(), 4000);
+      }
+    }
+
+    function createSnowflakes() {
+      for (let i = 0; i < 25; i++) {
+        const flake = document.createElement('div');
+        flake.className = 'snowflake';
+        flake.textContent = '❄';
+        flake.style.left = Math.random() * 100 + 'vw';
+        flake.style.fontSize = (Math.random() * 12 + 10) + 'px';
+        flake.style.animationDuration = (Math.random() * 6 + 5) + 's';
+        flake.style.animationDelay = (Math.random() * 5) + 's';
+        document.body.appendChild(flake);
+      }
+    }
+
+    createSnowflakes();
+    initGame();
+  </script>
+</body>
+</html>
